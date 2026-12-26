@@ -1,7 +1,7 @@
-
 package com.navigator.app
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
@@ -44,9 +44,11 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun NavigatorLiveMap() {
+
     val context = androidx.compose.ui.platform.LocalContext.current
 
     var location by remember { mutableStateOf<Location?>(null) }
+
     var permissionGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -79,9 +81,11 @@ fun NavigatorLiveMap() {
         }
 
     DisposableEffect(permissionGranted) {
+
         if (permissionGranted) {
+
             val manager = context.getSystemService(
-                ComponentActivity.LOCATION_SERVICE
+                Context.LOCATION_SERVICE
             ) as LocationManager
 
             val listener = object : LocationListener {
@@ -94,8 +98,10 @@ fun NavigatorLiveMap() {
                 val provider = when {
                     manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ->
                         LocationManager.GPS_PROVIDER
+
                     manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ->
                         LocationManager.NETWORK_PROVIDER
+
                     else -> null
                 }
 
@@ -108,29 +114,37 @@ fun NavigatorLiveMap() {
                         Looper.getMainLooper()
                     )
                 }
+
             } catch (_: SecurityException) {
             }
 
             onDispose {
                 manager.removeUpdates(listener)
             }
+
         } else {
             onDispose { }
         }
     }
 
     LaunchedEffect(location) {
-        location?.let {
-            mapView.controller.animateTo(
-                GeoPoint(it.latitude, it.longitude)
+
+        location?.let { current ->
+
+            val point = GeoPoint(
+                current.latitude,
+                current.longitude
             )
+
+            mapView.controller.animateTo(point)
             mapView.controller.setZoom(16.0)
+
             mapView.overlays.removeAll {
                 it is Marker
             }
 
             val marker = Marker(mapView).apply {
-                position = GeoPoint(it.latitude, it.longitude)
+                position = point
                 title = "You are here"
                 setAnchor(
                     Marker.ANCHOR_CENTER,
@@ -146,6 +160,7 @@ fun NavigatorLiveMap() {
     MaterialTheme(
         colorScheme = darkColorScheme(primary = Gold)
     ) {
+
         Scaffold(
             containerColor = Black
         ) { padding ->
@@ -155,6 +170,7 @@ fun NavigatorLiveMap() {
                     .fillMaxSize()
                     .padding(padding)
             ) {
+
                 Text(
                     text = "NAVIGATOR • LIVE MAP",
                     color = Gold,
@@ -171,14 +187,23 @@ fun NavigatorLiveMap() {
 
                 Button(
                     onClick = {
+
                         if (permissionGranted) {
-                            location?.let {
+
+                            location?.let { current ->
+
                                 mapView.controller.animateTo(
-                                    GeoPoint(it.latitude, it.longitude)
+                                    GeoPoint(
+                                        current.latitude,
+                                        current.longitude
+                                    )
                                 )
+
                                 mapView.controller.setZoom(16.0)
                             }
+
                         } else {
+
                             permissionLauncher.launch(
                                 arrayOf(
                                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -194,6 +219,7 @@ fun NavigatorLiveMap() {
                         .fillMaxWidth()
                         .padding(16.dp)
                 ) {
+
                     Text(
                         "MY CURRENT LOCATION",
                         color = Black
