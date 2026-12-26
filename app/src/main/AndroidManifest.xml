@@ -1,17 +1,20 @@
-&lt;manifest xmlns:android="http://schemas.android.com/apk/res/android"&gt;
-    &lt;application
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:label="NAVIGATOR"&gt;
+        android:label="NAVIGATOR">
 
-        &lt;activity
+        <activity
             android:name=".MainActivity"
-            android:exported="true"&gt;
+            android:exported="true">
 
-            &lt;intent-filter&gt;
-                &lt;action android:name="android.intent.action.MAIN" /&gt;
-                &lt;category android:name="android.intent.category.LAUNCHER" /&gt;
-            &lt;/intent-filter&gt;
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
 
-        &lt;/activity&gt;
-    &lt;/application&gt;
-&lt;/manifest&gt;
+        </activity>
+    </application>
+
+</manifest>
