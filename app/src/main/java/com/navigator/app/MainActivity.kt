@@ -1,142 +1,203 @@
 
 package com.navigator.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.os.Bundle
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 
 private val Black = Color(0xFF101114)
 private val Gold = Color(0xFFD6A84F)
-private val CardColor = Color(0xFF202228)
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { NavigatorApp() }
+
+        Configuration.getInstance().userAgentValue = packageName
+
+        setContent {
+            NavigatorLiveMap()
+        }
     }
 }
 
 @Composable
-fun NavigatorApp() {
-    var tab by remember { mutableStateOf("Home") }
+fun NavigatorLiveMap() {
+    val context = androidx.compose.ui.platform.LocalContext.current
 
-    val features = listOf(
-        "🗺️ Live Map",
-        "🧭 Plan a Trip",
-        "🏍️ My Garage",
-        "📊 Bike Dashboard",
-        "👥 Riding Groups",
-        "💬 Chat"
-    )
+    var location by remember { mutableStateOf<Location?>(null) }
+    var permissionGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val mapView = remember {
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            controller.setZoom(5.0)
+            controller.setCenter(GeoPoint(20.5937, 78.9629))
+        }
+    }
+
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { result ->
+            permissionGranted =
+                result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        }
+
+    DisposableEffect(permissionGranted) {
+        if (permissionGranted) {
+            val manager = context.getSystemService(
+                ComponentActivity.LOCATION_SERVICE
+            ) as LocationManager
+
+            val listener = object : LocationListener {
+                override fun onLocationChanged(newLocation: Location) {
+                    location = newLocation
+                }
+            }
+
+            try {
+                val provider = when {
+                    manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ->
+                        LocationManager.GPS_PROVIDER
+                    manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ->
+                        LocationManager.NETWORK_PROVIDER
+                    else -> null
+                }
+
+                if (provider != null) {
+                    manager.requestLocationUpdates(
+                        provider,
+                        3000L,
+                        5f,
+                        listener,
+                        Looper.getMainLooper()
+                    )
+                }
+            } catch (_: SecurityException) {
+            }
+
+            onDispose {
+                manager.removeUpdates(listener)
+            }
+        } else {
+            onDispose { }
+        }
+    }
+
+    LaunchedEffect(location) {
+        location?.let {
+            mapView.controller.animateTo(
+                GeoPoint(it.latitude, it.longitude)
+            )
+            mapView.controller.setZoom(16.0)
+            mapView.overlays.removeAll {
+                it is Marker
+            }
+
+            val marker = Marker(mapView).apply {
+                position = GeoPoint(it.latitude, it.longitude)
+                title = "You are here"
+                setAnchor(
+                    Marker.ANCHOR_CENTER,
+                    Marker.ANCHOR_BOTTOM
+                )
+            }
+
+            mapView.overlays.add(marker)
+            mapView.invalidate()
+        }
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(primary = Gold)
     ) {
         Scaffold(
-            containerColor = Black,
-            bottomBar = {
-                NavigationBar(containerColor = CardColor) {
-                    listOf("Home", "Map", "Trips", "Garage", "Profile")
-                        .forEach { item ->
-                            NavigationBarItem(
-                                selected = tab == item,
-                                onClick = { tab = item },
-                                icon = { Text("●") },
-                                label = { Text(item) }
-                            )
-                        }
-                }
-            }
+            containerColor = Black
         ) { padding ->
+
             Column(
-                Modifier.fillMaxSize()
-                    .background(Black)
+                modifier = Modifier
+                    .fillMaxSize()
                     .padding(padding)
-                    .padding(20.dp)
             ) {
                 Text(
-                    "NAVIGATOR",
+                    text = "NAVIGATOR • LIVE MAP",
                     color = Gold,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Black
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(16.dp)
                 )
 
-                Text(
-                    "RIDE • EXPLORE • CONNECT",
-                    color = Color.LightGray,
-                    fontSize = 11.sp
+                AndroidView(
+                    factory = { mapView },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
                 )
-
-                Spacer(Modifier.height(24.dp))
-
-                Text(
-                    "Welcome, Rider",
-                    color = Color.White,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(Modifier.height(16.dp))
 
                 Button(
-                    onClick = { tab = "Map" },
+                    onClick = {
+                        if (permissionGranted) {
+                            location?.let {
+                                mapView.controller.animateTo(
+                                    GeoPoint(it.latitude, it.longitude)
+                                )
+                                mapView.controller.setZoom(16.0)
+                            }
+                        } else {
+                            permissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        }
+                    },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Gold
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        "MY CURRENT LOCATION",
+                        color = Black
                     )
-                ) {
-                    Text("Explore Map", color = Black)
-                }
-
-                Spacer(Modifier.height(20.dp))
-
-                Text(
-                    tab,
-                    color = Color.White,
-                    fontSize = 20.sp
-                )
-
-                Spacer(Modifier.height(12.dp))
-
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(features) { feature ->
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = CardColor
-                            ),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Box(
-                                Modifier.fillMaxWidth()
-                                    .height(110.dp)
-                                    .padding(12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    feature,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }
