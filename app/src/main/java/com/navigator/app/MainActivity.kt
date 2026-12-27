@@ -97,7 +97,6 @@ fun NavigatorApp() {
 
                     "Trip" -> TripPlannerScreen()
                     
-                    )
 
                     "Garage" -> FeatureScreen(
                         "BIKE GARAGE",
