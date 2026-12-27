@@ -1,10 +1,7 @@
 
 package com.navigator.app
 
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
+
 import org.json.JSONArray
 import org.json.JSONObject
 import android.Manifest
@@ -36,12 +33,15 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
-import org.json.JSONObject
 import java.net.URL
 import java.net.URLEncoder
 import java.net.HttpURLConnection
 import java.util.Locale
 import kotlin.math.roundToInt
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 
 private val Black = Color(0xFF101114)
 private val Gold = Color(0xFFD6A84F)
