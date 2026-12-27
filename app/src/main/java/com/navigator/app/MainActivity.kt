@@ -169,6 +169,28 @@ fun HomeButton(
 }
 
 var navigatorOpenScreen: ((String) -> Unit)? = null
+@Composable
+fun FeatureScreen(title: String, description: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+    ) {
+        Text(
+            title,
+            color = Gold,
+            style = MaterialTheme.typography.headlineMedium
+        )
+
+        Spacer(modifier = Modifier.height(15.dp))
+
+        Text(description, color = White)
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text("COMING SOON", color = Gold)
+    }
+}
 
 @Composable
 fun TripPlannerScreen() {
