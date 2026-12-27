@@ -1,5 +1,6 @@
 package com.navigator.app
 
+import android.os.Handler
 import android.content.Intent
 import android.net.Uri
 import android.Manifest
@@ -27,6 +28,11 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+import android.os.StrictMode
+import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONObject
+import org.osmdroid.views.overlay.Polyline
 
 private val Black = Color(0xFF101114)
 private val Gold = Color(0xFFD6A84F)
@@ -194,36 +200,37 @@ fun FeatureScreen(title: String, description: String) {
     }
 }
 
+
 @Composable
 fun TripPlannerScreen() {
     val context = androidx.compose.ui.platform.LocalContext.current
 
-    var tripName by remember { mutableStateOf("") }
     var start by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Enter your locations") }
+    var loading by remember { mutableStateOf(false) }
+
+    val mapView = remember {
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            controller.setZoom(5.0)
+            controller.setCenter(GeoPoint(20.5937, 78.9629))
+        }
+    }
 
     Column(
-        Modifier
+        modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp)
+            .padding(12.dp)
     ) {
         Text(
-            "NAVIGATOR TRIP PLANNER",
+            "NAVIGATOR ROUTE PLANNER",
             color = Gold,
-            style = MaterialTheme.typography.headlineMedium
+            style = MaterialTheme.typography.titleLarge
         )
 
-        Spacer(Modifier.height(20.dp))
-
-        OutlinedTextField(
-            value = tripName,
-            onValueChange = { tripName = it },
-            label = { Text("Trip Name") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
         OutlinedTextField(
             value = start,
@@ -232,8 +239,6 @@ fun TripPlannerScreen() {
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(Modifier.height(12.dp))
-
         OutlinedTextField(
             value = destination,
             onValueChange = { destination = it },
@@ -241,42 +246,167 @@ fun TripPlannerScreen() {
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(Modifier.height(20.dp))
-
         Button(
             onClick = {
-                if (start.isNotBlank() && destination.isNotBlank()) {
-                    val uri = Uri.parse(
-                        "https://www.google.com/maps/dir/"
-                    ).buildUpon()
-                        .appendQueryParameter("api", "1")
-                        .appendQueryParameter("origin", start)
-                        .appendQueryParameter("destination", destination)
-                        .appendQueryParameter("travelmode", "driving")
-                        .build()
-
-                    val intent = Intent(Intent.ACTION_VIEW, uri)
-                    context.startActivity(intent)
-
-                    message = "Opening Google Maps..."
+                if (start.isBlank() || destination.isBlank()) {
+                    status = "Enter both locations"
                 } else {
-                    message = "Enter Starting Location and Destination"
+                    loading = true
+                    status = "Searching route..."
+
+                    Thread {
+                        try {
+                            fun findPlace(place: String): Pair<Double, Double> {
+                                val query = URLEncoder.encode(
+                                    place, "UTF-8"
+                                )
+                                val url = URL(
+                                    "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=$query"
+                                )
+                                val connection = url.openConnection()
+                                connection.setRequestProperty(
+                                    "User-Agent",
+                                    "NAVIGATOR Android App"
+                                )
+                                connection.connectTimeout = 15000
+                                connection.readTimeout = 15000
+
+                                val response = connection.getInputStream()
+                                    .bufferedReader().use { it.readText() }
+
+                                val results =
+                                    org.json.JSONArray(response)
+
+                                if (results.length() == 0) {
+                                    throw Exception("Location not found: $place")
+                                }
+
+                                val item = results.getJSONObject(0)
+
+                                return Pair(
+                                    item.getString("lat").toDouble(),
+                                    item.getString("lon").toDouble()
+                                )
+                            }
+
+                            val from = findPlace(start)
+                            val to = findPlace(destination)
+
+                            val routeUrl = URL(
+                                "https://router.project-osrm.org/route/v1/driving/" +
+                                "${from.second},${from.first};${to.second},${to.first}?overview=full&geometries=geojson"
+                            )
+
+                            val connection = routeUrl.openConnection()
+                            connection.connectTimeout = 20000
+                            connection.readTimeout = 20000
+
+                            val response = connection.getInputStream()
+                                .bufferedReader().use { it.readText() }
+
+                            val json = JSONObject(response)
+                            val routes = json.getJSONArray("routes")
+
+                            if (routes.length() == 0) {
+                                throw Exception("No route found")
+                            }
+
+                            val route = routes.getJSONObject(0)
+                            val distance =
+                                route.getDouble("distance") / 1000.0
+                            val duration =
+                                route.getDouble("duration") / 60.0
+
+                            val coordinates = route
+                                .getJSONObject("geometry")
+                                .getJSONArray("coordinates")
+
+                            val points = mutableListOf<GeoPoint>()
+
+                            for (i in 0 until coordinates.length()) {
+                                val coordinate = coordinates.getJSONArray(i)
+                                points.add(
+                                    GeoPoint(
+                                        coordinate.getDouble(1),
+                                        coordinate.getDouble(0)
+                                    )
+                                )
+                            }
+
+                            Handler(Looper.getMainLooper()).post {
+                                mapView.overlays.clear()
+
+                                val line = Polyline(mapView).apply {
+                                    setPoints(points)
+                                    outlinePaint.color =
+                                        android.graphics.Color.BLUE
+                                    outlinePaint.strokeWidth = 10f
+                                }
+
+                                mapView.overlays.add(line)
+
+                                val originMarker = Marker(mapView).apply {
+                                    position = GeoPoint(from.first, from.second)
+                                    title = "Starting Location"
+                                }
+
+                                val destinationMarker = Marker(mapView).apply {
+                                    position = GeoPoint(to.first, to.second)
+                                    title = "Destination"
+                                }
+
+                                mapView.overlays.add(originMarker)
+                                mapView.overlays.add(destinationMarker)
+
+                                mapView.controller.setCenter(
+                                    GeoPoint(
+                                        (from.first + to.first) / 2,
+                                        (from.second + to.second) / 2
+                                    )
+                                )
+                                mapView.controller.setZoom(7.0)
+                                mapView.invalidate()
+
+                                status = String.format(
+                                    java.util.Locale.US,
+                                    "Distance: %.1f km | Approx. %.0f min",
+                                    distance,
+                                    duration
+                                )
+                                loading = false
+                            }
+                        } catch (e: Exception) {
+                            Handler(Looper.getMainLooper()).post {
+                                status = "Route error: ${e.message}"
+                                loading = false
+                            }
+                        }
+                    }.start()
                 }
             },
+            enabled = !loading,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Gold
             )
         ) {
-            Text("OPEN NAVIGATION", color = Black)
+            Text(
+                if (loading) "SEARCHING..." else "FIND ROUTE",
+                color = Black
+            )
         }
 
-        if (message.isNotEmpty()) {
-            Spacer(Modifier.height(15.dp))
-            Text(message, color = Gold)
-        }
+        Text(status, color = Gold)
+
+        AndroidView(
+            factory = { mapView },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        )
     }
 }
+
 
 
 @Composable
