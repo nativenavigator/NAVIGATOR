@@ -1,3 +1,4 @@
+
 package com.navigator.app
 
 import android.Manifest
@@ -13,7 +14,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -44,12 +44,8 @@ private val Panel = Color(0xFF202126)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         Configuration.getInstance().userAgentValue = packageName
-
-        setContent {
-            NavigatorApp()
-        }
+        setContent { NavigatorApp() }
     }
 }
 
@@ -62,11 +58,7 @@ fun NavigatorApp() {
             containerColor = Black,
             bottomBar = {
                 NavigationBar(containerColor = Color(0xFF1B1C20)) {
-                    val tabs = listOf(
-                        "Home", "Map", "Trip", "Garage", "Settings"
-                    )
-
-                    tabs.forEach { tab ->
+                    listOf("Home", "Map", "Trip", "Garage", "Settings").forEach { tab ->
                         NavigationBarItem(
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
@@ -94,27 +86,19 @@ fun NavigatorApp() {
             }
         ) { padding ->
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
+                Modifier.fillMaxSize().padding(padding)
             ) {
                 when (selectedTab) {
-                    "Home" -> HomeScreen(
-                        onOpen = { selectedTab = it }
-                    )
-
+                    "Home" -> HomeScreen { selectedTab = it }
                     "Map" -> NavigatorMapScreen()
-
                     "Trip" -> FeatureScreen(
                         "TRIP PLANNER",
                         "Plan and manage your motorcycle adventures."
                     )
-
                     "Garage" -> FeatureScreen(
                         "BIKE GARAGE",
                         "Your motorcycle collection will appear here."
                     )
-
                     "Settings" -> FeatureScreen(
                         "SETTINGS",
                         "Language and app settings."
@@ -128,31 +112,21 @@ fun NavigatorApp() {
 @Composable
 fun HomeScreen(onOpen: (String) -> Unit) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp)
+        Modifier.fillMaxSize().padding(20.dp)
     ) {
         Text(
             "NAVIGATOR",
             color = Gold,
             style = MaterialTheme.typography.headlineLarge
         )
-
-        Text(
-            "RIDE • EXPLORE • CONNECT",
-            color = White
-        )
-
+        Text("RIDE • EXPLORE • CONNECT", color = White)
         Spacer(Modifier.height(25.dp))
-
         Text(
             "WELCOME RIDER",
             color = Gold,
             style = MaterialTheme.typography.titleLarge
         )
-
         Spacer(Modifier.height(20.dp))
-
         HomeButton("LIVE MAP", "Map", onOpen)
         HomeButton("TRIP PLANNER", "Trip", onOpen)
         HomeButton("BIKE GARAGE", "Garage", onOpen)
@@ -168,9 +142,7 @@ fun HomeButton(
 ) {
     Button(
         onClick = { onOpen(destination) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 7.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = Color(0xFF292A2F)
         )
@@ -182,22 +154,16 @@ fun HomeButton(
 @Composable
 fun FeatureScreen(title: String, description: String) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp)
+        Modifier.fillMaxSize().padding(20.dp)
     ) {
         Text(
             title,
             color = Gold,
             style = MaterialTheme.typography.headlineMedium
         )
-
         Spacer(Modifier.height(15.dp))
-
         Text(description, color = White)
-
         Spacer(Modifier.height(10.dp))
-
         Text("COMING SOON", color = Gold)
     }
 }
@@ -208,17 +174,11 @@ fun NavigatorMapScreen() {
 
     var start by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf("") }
-
-    var status by remember {
-        mutableStateOf("Enter destination to find a route")
-    }
-
+    var status by remember { mutableStateOf("Enter destination to find a route") }
     var distanceText by remember { mutableStateOf("") }
     var durationText by remember { mutableStateOf("") }
-
     var loading by remember { mutableStateOf(false) }
     var routeFound by remember { mutableStateOf(false) }
-
     var location by remember { mutableStateOf<Location?>(null) }
     var gpsMarker by remember { mutableStateOf<Marker?>(null) }
 
@@ -244,14 +204,13 @@ fun NavigatorMapScreen() {
         }
     }
 
-    val permissionLauncher =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestMultiplePermissions()
-        ) { result ->
-            permissionGranted =
-                result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-                result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        permissionGranted =
+            result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+    }
 
     DisposableEffect(permissionGranted) {
         if (permissionGranted) {
@@ -267,14 +226,10 @@ fun NavigatorMapScreen() {
 
             try {
                 val provider = when {
-                    manager.isProviderEnabled(
+                    manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ->
                         LocationManager.GPS_PROVIDER
-                    ) -> LocationManager.GPS_PROVIDER
-
-                    manager.isProviderEnabled(
+                    manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ->
                         LocationManager.NETWORK_PROVIDER
-                    ) -> LocationManager.NETWORK_PROVIDER
-
                     else -> null
                 }
 
@@ -307,22 +262,12 @@ fun NavigatorMapScreen() {
 
     LaunchedEffect(location) {
         location?.let { current ->
-            val point = GeoPoint(
-                current.latitude,
-                current.longitude
-            )
-
-            gpsMarker?.let {
-                mapView.overlays.remove(it)
-            }
+            gpsMarker?.let { mapView.overlays.remove(it) }
 
             val marker = Marker(mapView).apply {
-                position = point
+                position = GeoPoint(current.latitude, current.longitude)
                 title = "You are here"
-                setAnchor(
-                    Marker.ANCHOR_CENTER,
-                    Marker.ANCHOR_BOTTOM
-                )
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
             }
 
             gpsMarker = marker
@@ -332,20 +277,16 @@ fun NavigatorMapScreen() {
     }
 
     DisposableEffect(mapView) {
-        onDispose {
-            mapView.onDetach()
-        }
+        onDispose { mapView.onDetach() }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
 
-        // FULL SCREEN MAP
         AndroidView(
             factory = { mapView },
             modifier = Modifier.fillMaxSize()
         )
 
-        // TOP SEARCH PANEL
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -355,12 +296,10 @@ fun NavigatorMapScreen() {
             color = Panel,
             shadowElevation = 8.dp
         ) {
-            Column(
-                modifier = Modifier.padding(12.dp)
-            ) {
+            Column(Modifier.padding(12.dp)) {
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -369,34 +308,23 @@ fun NavigatorMapScreen() {
                         color = Gold,
                         style = MaterialTheme.typography.titleLarge
                     )
-
-                    Text(
-                        "LIVE MAP",
-                        color = White,
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                    Text("LIVE MAP", color = White)
                 }
 
                 Spacer(Modifier.height(10.dp))
 
                 if (routeFound) {
-
-                    // COLLAPSED SEARCH PANEL
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
+                        Column(Modifier.weight(1f)) {
                             Text(
                                 "📍  ${if (start.isBlank()) "My Location" else start}",
                                 color = White,
                                 maxLines = 1
                             )
-
                             Spacer(Modifier.height(7.dp))
-
                             Text(
                                 "🏁  $destination",
                                 color = Gold,
@@ -404,31 +332,22 @@ fun NavigatorMapScreen() {
                             )
                         }
 
-                        TextButton(
-                            onClick = {
-                                routeFound = false
-                                status = "Edit your route"
-                            }
-                        ) {
+                        TextButton(onClick = {
+                            routeFound = false
+                            status = "Edit your route"
+                        }) {
                             Text("EDIT", color = Gold)
                         }
                     }
-
                 } else {
-
-                    // EXPANDED SEARCH PANEL
                     OutlinedTextField(
                         value = start,
                         onValueChange = {
                             start = it
                             routeFound = false
                         },
-                        label = {
-                            Text("Starting Location")
-                        },
-                        placeholder = {
-                            Text("Blank = My Current Location")
-                        },
+                        label = { Text("Starting Location") },
+                        placeholder = { Text("Blank = My Current Location") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -441,9 +360,7 @@ fun NavigatorMapScreen() {
                             destination = it
                             routeFound = false
                         },
-                        label = {
-                            Text("Destination")
-                        },
+                        label = { Text("Destination") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -466,10 +383,7 @@ fun NavigatorMapScreen() {
                                 } else {
                                     location?.let { current ->
                                         mapView.controller.animateTo(
-                                            GeoPoint(
-                                                current.latitude,
-                                                current.longitude
-                                            )
+                                            GeoPoint(current.latitude, current.longitude)
                                         )
                                         mapView.controller.setZoom(16.0)
                                         status = "Current location updated"
@@ -487,9 +401,7 @@ fun NavigatorMapScreen() {
                             onClick = {
                                 if (destination.isBlank()) {
                                     status = "Please enter destination"
-                                } else if (
-                                    start.isBlank() && location == null
-                                ) {
+                                } else if (start.isBlank() && location == null) {
                                     status = "Waiting for GPS. Press MY LOCATION first."
                                 } else {
                                     loading = true
@@ -500,7 +412,38 @@ fun NavigatorMapScreen() {
                                     val currentLocation = location
 
                                     Thread {
+                                        var from: Pair<Double, Double>? = null
+                                        var to: Pair<Double, Double>? = null
+
                                         try {
+                                            fun readConnection(
+                                                connection: HttpURLConnection
+                                            ): String {
+                                                connection.connectTimeout = 20000
+                                                connection.readTimeout = 20000
+
+                                                val code = connection.responseCode
+
+                                                val stream = if (code in 200..299) {
+                                                    connection.inputStream
+                                                } else {
+                                                    connection.errorStream
+                                                }
+
+                                                val body = stream?.bufferedReader()
+                                                    ?.use { it.readText() } ?: ""
+
+                                                connection.disconnect()
+
+                                                if (code !in 200..299) {
+                                                    throw Exception(
+                                                        "Server HTTP $code: $body"
+                                                    )
+                                                }
+
+                                                return body
+                                            }
+
                                             fun findPlace(
                                                 place: String
                                             ): Pair<Double, Double> {
@@ -521,18 +464,8 @@ fun NavigatorMapScreen() {
                                                     "NAVIGATOR Android App"
                                                 )
 
-                                                connection.connectTimeout = 15000
-                                                connection.readTimeout = 15000
-
-                                                val response =
-                                                    connection.inputStream
-                                                        .bufferedReader()
-                                                        .use { it.readText() }
-
-                                                connection.disconnect()
-
-                                                val results =
-                                                    org.json.JSONArray(response)
+                                                val response = readConnection(connection)
+                                                val results = org.json.JSONArray(response)
 
                                                 if (results.length() == 0) {
                                                     throw Exception(
@@ -540,8 +473,7 @@ fun NavigatorMapScreen() {
                                                     )
                                                 }
 
-                                                val item =
-                                                    results.getJSONObject(0)
+                                                val item = results.getJSONObject(0)
 
                                                 return Pair(
                                                     item.getString("lat").toDouble(),
@@ -549,57 +481,63 @@ fun NavigatorMapScreen() {
                                                 )
                                             }
 
-                                            val from =
-                                                if (startText.isBlank()) {
-                                                    Pair(
-                                                        currentLocation!!.latitude,
-                                                        currentLocation.longitude
-                                                    )
-                                                } else {
-                                                    findPlace(startText)
-                                                }
+                                            from = if (startText.isBlank()) {
+                                                Pair(
+                                                    currentLocation!!.latitude,
+                                                    currentLocation.longitude
+                                                )
+                                            } else {
+                                                findPlace(startText)
+                                            }
 
-                                            val to = findPlace(destinationText)
+                                            to = findPlace(destinationText)
 
-                                            val routeUrl = URL(
-                                                "https://router.project-osrm.org/route/v1/driving/" +
-                                                "${from.second},${from.first};${to.second},${to.first}?overview=full&geometries=geojson"
+                                            // FIX: Create clean coordinates with no spaces.
+                                            // OSRM requires longitude first, then latitude.
+                                            val coordinatePart = String.format(
+                                                Locale.US,
+                                                "%.7f,%.7f;%.7f,%.7f",
+                                                from.second,
+                                                from.first,
+                                                to.second,
+                                                to.first
                                             )
 
-                                            val connection =
-                                                routeUrl.openConnection() as HttpURLConnection
+                                            val routeUrlString =
+                                            "https://router.project-osrm.org/route/v1/driving/" +
+                                                coordinatePart +
+                                                "?overview=full&geometries=geojson"
 
-                                            connection.connectTimeout = 20000
-                                            connection.readTimeout = 20000
+                                            val routeConnection =
+                                                URL(routeUrlString).openConnection()
+                                                    as HttpURLConnection
 
-                                            val response =
-                                                connection.inputStream
-                                                    .bufferedReader()
-                                                    .use { it.readText() }
+                                            routeConnection.setRequestProperty(
+                                                "User-Agent",
+                                                "NAVIGATOR Android App"
+                                            )
 
-                                            connection.disconnect()
-
+                                            val response = readConnection(routeConnection)
                                             val json = JSONObject(response)
 
-                                            if (json.getString("code") != "Ok") {
+                                            if (json.optString("code") != "Ok") {
                                                 throw Exception(
-                                                    "Route service could not find a route"
+                                                    json.optString(
+                                                        "message",
+                                                        "Route service could not find a route"
+                                                    )
                                                 )
                                             }
 
-                                            val routes =
-                                                json.getJSONArray("routes")
+                                            val routes = json.getJSONArray("routes")
 
                                             if (routes.length() == 0) {
                                                 throw Exception("No route found")
                                             }
 
-                                            val route =
-                                                routes.getJSONObject(0)
-
+                                            val route = routes.getJSONObject(0)
                                             val distance =
                                                 route.getDouble("distance") / 1000.0
-
                                             val duration =
                                                 route.getDouble("duration") / 60.0
 
@@ -607,8 +545,7 @@ fun NavigatorMapScreen() {
                                                 .getJSONObject("geometry")
                                                 .getJSONArray("coordinates")
 
-                                            val points =
-                                                mutableListOf<GeoPoint>()
+                                            val points = mutableListOf<GeoPoint>()
 
                                             for (i in 0 until coordinates.length()) {
                                                 val coordinate =
@@ -623,6 +560,9 @@ fun NavigatorMapScreen() {
                                             }
 
                                             Handler(Looper.getMainLooper()).post {
+                                                val origin = from!!
+                                                val destinationPoint = to!!
+
                                                 mapView.overlays.clear()
                                                 gpsMarker = null
 
@@ -635,20 +575,19 @@ fun NavigatorMapScreen() {
 
                                                 mapView.overlays.add(line)
 
-                                                val originMarker =
-                                                    Marker(mapView).apply {
-                                                        position = GeoPoint(
-                                                            from.first,
-                                                            from.second
-                                                        )
-                                                        title = "Starting Location"
-                                                    }
+                                                val originMarker = Marker(mapView).apply {
+                                                    position = GeoPoint(
+                                                        origin.first,
+                                                        origin.second
+                                                    )
+                                                    title = "Starting Location"
+                                                }
 
                                                 val destinationMarker =
                                                     Marker(mapView).apply {
                                                         position = GeoPoint(
-                                                            to.first,
-                                                            to.second
+                                                            destinationPoint.first,
+                                                            destinationPoint.second
                                                         )
                                                         title = "Destination"
                                                     }
@@ -656,9 +595,7 @@ fun NavigatorMapScreen() {
                                                 mapView.overlays.add(originMarker)
                                                 mapView.overlays.add(destinationMarker)
 
-                                                val current = location
-
-                                                current?.let {
+                                                location?.let {
                                                     val currentMarker =
                                                         Marker(mapView).apply {
                                                             position = GeoPoint(
@@ -674,8 +611,8 @@ fun NavigatorMapScreen() {
 
                                                 mapView.controller.setCenter(
                                                     GeoPoint(
-                                                        (from.first + to.first) / 2.0,
-                                                        (from.second + to.second) / 2.0
+                                                        (origin.first + destinationPoint.first) / 2.0,
+                                                        (origin.second + destinationPoint.second) / 2.0
                                                     )
                                                 )
 
@@ -701,8 +638,7 @@ fun NavigatorMapScreen() {
 
                                         } catch (e: Exception) {
                                             Handler(Looper.getMainLooper()).post {
-                                                status =
-                                                    "Route error: ${e.message}"
+                                                status = "Route error: ${e.message}"
                                                 loading = false
                                                 routeFound = false
                                             }
@@ -724,17 +660,11 @@ fun NavigatorMapScreen() {
                     }
 
                     Spacer(Modifier.height(5.dp))
-
-                    Text(
-                        status,
-                        color = Gold,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text(status, color = Gold, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
 
-        // ROUTE SUMMARY AT BOTTOM AFTER SEARCH
         if (routeFound) {
             Surface(
                 modifier = Modifier
@@ -745,9 +675,7 @@ fun NavigatorMapScreen() {
                 color = Panel,
                 shadowElevation = 12.dp
             ) {
-                Column(
-                    modifier = Modifier.padding(18.dp)
-                ) {
+                Column(Modifier.padding(18.dp)) {
                     Text(
                         "YOUR ROUTE",
                         color = Gold,
@@ -757,14 +685,11 @@ fun NavigatorMapScreen() {
                     Spacer(Modifier.height(12.dp))
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text(
-                                "DISTANCE",
-                                color = White.copy(alpha = 0.7f)
-                            )
+                            Text("DISTANCE", color = White.copy(alpha = 0.7f))
                             Text(
                                 distanceText,
                                 color = White,
@@ -773,10 +698,7 @@ fun NavigatorMapScreen() {
                         }
 
                         Column {
-                            Text(
-                                "EST. TIME",
-                                color = White.copy(alpha = 0.7f)
-                            )
+                            Text("EST. TIME", color = White.copy(alpha = 0.7f))
                             Text(
                                 durationText,
                                 color = Gold,
@@ -786,7 +708,6 @@ fun NavigatorMapScreen() {
                     }
 
                     Spacer(Modifier.height(10.dp))
-
                     Text(
                         "Route preview • Driving estimate",
                         color = White.copy(alpha = 0.7f),
@@ -796,7 +717,6 @@ fun NavigatorMapScreen() {
             }
         }
 
-        // CURRENT LOCATION BUTTON
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -820,10 +740,7 @@ fun NavigatorMapScreen() {
                     } else {
                         location?.let { current ->
                             mapView.controller.animateTo(
-                                GeoPoint(
-                                    current.latitude,
-                                    current.longitude
-                                )
+                                GeoPoint(current.latitude, current.longitude)
                             )
                             mapView.controller.setZoom(16.0)
                             status = "Current location updated"
@@ -833,8 +750,13 @@ fun NavigatorMapScreen() {
                     }
                 }
             ) {
-                Text("◎", color = Gold, style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    "◎",
+                    color = Gold,
+                    style = MaterialTheme.typography.headlineMedium
+                )
             }
         }
     }
 }
+                        
