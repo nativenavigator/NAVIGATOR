@@ -1,7 +1,6 @@
 
 package com.navigator.app
 
-
 import org.json.JSONArray
 import org.json.JSONObject
 import android.Manifest
@@ -286,7 +285,6 @@ fun NavigatorMapScreen() {
             result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
     }
 
-    // Voice engine
     DisposableEffect(context) {
         val engine = TextToSpeech(context) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
@@ -382,7 +380,6 @@ fun NavigatorMapScreen() {
         }
     }
 
-    // GPS marker and live navigation progress
     LaunchedEffect(location, navigationActive, routePoints, navigationSteps) {
         val current = location ?: return@LaunchedEffect
 
@@ -628,7 +625,7 @@ fun NavigatorMapScreen() {
                                                 )
 
                                                 val response = readConnection(connection)
-                                                val results = org.json.JSONArray(response)
+                                                val results = JSONArray(response)
 
                                                 if (results.length() == 0) {
                                                     throw Exception("Location not found: $place")
@@ -1064,104 +1061,67 @@ data class GarageBike(
 )
 
 private val bikeBrands = listOf(
-    "Royal Enfield",
-    "TVS",
-    "Bajaj",
-    "Hero",
-    "Honda",
-    "Yamaha",
-    "Suzuki",
-    "KTM",
-    "Kawasaki",
-    "BMW",
-    "Triumph",
-    "Harley-Davidson",
-    "Aprilia",
-    "Jawa",
-    "Yezdi",
-    "Benelli",
-    "Ducati",
-    "Other"
+    "Royal Enfield", "TVS", "Bajaj", "Hero", "Honda", "Yamaha",
+    "Suzuki", "KTM", "Kawasaki", "BMW", "Triumph", "Harley-Davidson",
+    "Aprilia", "Jawa", "Yezdi", "Benelli", "Ducati", "Other"
 )
 
 private val bikeModels = mapOf(
     "Royal Enfield" to listOf(
-        "Hunter 350", "Classic 350", "Bullet 350",
-        "Meteor 350", "Himalayan", "Interceptor 650",
-        "Continental GT 650", "Super Meteor 650",
-        "Shotgun 650", "Guerrilla 450", "Bear 650"
+        "Hunter 350", "Classic 350", "Bullet 350", "Meteor 350",
+        "Himalayan", "Interceptor 650", "Continental GT 650",
+        "Super Meteor 650", "Shotgun 650", "Guerrilla 450", "Bear 650"
     ),
     "TVS" to listOf(
-        "Apache RTR 160", "Apache RTR 160 4V",
-        "Apache RTR 180", "Apache RTR 200 4V",
-        "Apache RR 310", "Raider 125",
+        "Apache RTR 160", "Apache RTR 160 4V", "Apache RTR 180",
+        "Apache RTR 200 4V", "Apache RR 310", "Raider 125",
         "Ronin", "Radeon", "Sport"
     ),
     "Bajaj" to listOf(
-        "Pulsar 125", "Pulsar NS125", "Pulsar NS160",
-        "Pulsar NS200", "Pulsar N160", "Pulsar N250",
-        "Dominar 250", "Dominar 400", "Platina 110",
-        "CT 110"
+        "Pulsar 125", "Pulsar NS125", "Pulsar NS160", "Pulsar NS200",
+        "Pulsar N160", "Pulsar N250", "Dominar 250", "Dominar 400",
+        "Platina 110", "CT 110"
     ),
     "Hero" to listOf(
-        "Splendor Plus", "HF Deluxe", "Passion Plus",
-        "Glamour", "Xtreme 125R", "Xtreme 160R",
-        "Xpulse 200 4V", "Karizma XMR"
+        "Splendor Plus", "HF Deluxe", "Passion Plus", "Glamour",
+        "Xtreme 125R", "Xtreme 160R", "Xpulse 200 4V", "Karizma XMR"
     ),
     "Honda" to listOf(
-        "Shine 100", "SP 125", "Unicorn",
-        "Hornet 2.0", "CB200X", "Hness CB350",
-        "CB350RS", "Activa"
+        "Shine 100", "SP 125", "Unicorn", "Hornet 2.0", "CB200X",
+        "Hness CB350", "CB350RS", "Activa"
     ),
     "Yamaha" to listOf(
-        "FZ-S", "FZ-X", "MT-15", "R15",
-        "R3", "Aerox 155", "Fascino"
+        "FZ-S", "FZ-X", "MT-15", "R15", "R3", "Aerox 155", "Fascino"
     ),
     "Suzuki" to listOf(
-        "Gixxer", "Gixxer SF", "V-Strom SX",
-        "Access 125", "Burgman Street"
+        "Gixxer", "Gixxer SF", "V-Strom SX", "Access 125", "Burgman Street"
     ),
     "KTM" to listOf(
-        "Duke 125", "Duke 200", "Duke 250",
-        "Duke 390", "RC 200", "RC 390",
-        "Adventure 250", "Adventure 390"
+        "Duke 125", "Duke 200", "Duke 250", "Duke 390", "RC 200",
+        "RC 390", "Adventure 250", "Adventure 390"
     ),
     "Kawasaki" to listOf(
-        "Ninja 300", "Ninja 500", "Ninja 650",
-        "Ninja ZX-6R", "Z650", "Z900",
-        "Versys 650"
+        "Ninja 300", "Ninja 500", "Ninja 650", "Ninja ZX-6R",
+        "Z650", "Z900", "Versys 650"
     ),
     "BMW" to listOf(
-        "G 310 R", "G 310 GS", "F 900 GS",
-        "F 900 R", "S 1000 RR", "R 1250 GS"
+        "G 310 R", "G 310 GS", "F 900 GS", "F 900 R", "S 1000 RR", "R 1250 GS"
     ),
     "Triumph" to listOf(
-        "Speed 400", "Scrambler 400 X",
-        "Trident 660", "Street Triple",
+        "Speed 400", "Scrambler 400 X", "Trident 660", "Street Triple",
         "Bonneville T100", "Tiger 900"
     ),
     "Harley-Davidson" to listOf(
-        "X440", "Sportster S", "Nightster",
-        "Fat Boy", "Street Glide"
+        "X440", "Sportster S", "Nightster", "Fat Boy", "Street Glide"
     ),
     "Aprilia" to listOf(
-        "RS 457", "RS 660", "Tuono 457",
-        "SR 160", "SR GT"
+        "RS 457", "RS 660", "Tuono 457", "SR 160", "SR GT"
     ),
-    "Jawa" to listOf(
-        "Jawa 42", "Jawa 350", "42 Bobber",
-        "Perak"
-    ),
-    "Yezdi" to listOf(
-        "Roadster", "Adventure", "Scrambler"
-    ),
-    "Benelli" to listOf(
-        "TRK 502", "Leoncino 500",
-        "Imperiale 400"
-    ),
+    "Jawa" to listOf("Jawa 42", "Jawa 350", "42 Bobber", "Perak"),
+    "Yezdi" to listOf("Roadster", "Adventure", "Scrambler"),
+    "Benelli" to listOf("TRK 502", "Leoncino 500", "Imperiale 400"),
     "Ducati" to listOf(
-        "Scrambler", "Monster", "Panigale V2",
-        "Panigale V4", "Multistrada V4"
+        "Scrambler", "Monster", "Panigale V2", "Panigale V4", "Multistrada V4"
     )
 )
 
@@ -1209,8 +1169,38 @@ fun GarageDropdown(
     }
 }
 
+/*
+ * Garage screen wrapper.
+ * Bluetooth screen opens inside Garage.
+ * Back button returns to the original Garage screen.
+ */
 @Composable
 fun GarageScreen() {
+    var showBluetooth by remember { mutableStateOf(false) }
+
+    if (showBluetooth) {
+        Column(Modifier.fillMaxSize()) {
+            Button(
+                onClick = { showBluetooth = false },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Gold)
+            ) {
+                Text("← BACK TO GARAGE", color = Black)
+            }
+
+            BluetoothSmartConnect()
+        }
+    } else {
+        GarageContentScreen(
+            onBluetoothClick = { showBluetooth = true }
+        )
+    }
+}
+
+@Composable
+fun GarageContentScreen(onBluetoothClick: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val preferences = remember {
@@ -1220,13 +1210,8 @@ fun GarageScreen() {
         )
     }
 
-    var bikes by remember {
-        mutableStateOf<List<GarageBike>>(emptyList())
-    }
-
-    var selectedId by remember {
-        mutableStateOf<Long?>(null)
-    }
+    var bikes by remember { mutableStateOf<List<GarageBike>>(emptyList()) }
+    var selectedId by remember { mutableStateOf<Long?>(null) }
 
     var brand by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
@@ -1238,7 +1223,6 @@ fun GarageScreen() {
 
     var customBrand by remember { mutableStateOf("") }
     var customModel by remember { mutableStateOf("") }
-
     var message by remember { mutableStateOf("") }
 
     fun loadBikes(): List<GarageBike> {
@@ -1322,10 +1306,17 @@ fun GarageScreen() {
             style = MaterialTheme.typography.headlineMedium
         )
 
-        Text(
-            "Unlimited motorcycle collection",
-            color = White
-        )
+        Text("Unlimited motorcycle collection", color = White)
+
+        Spacer(Modifier.height(12.dp))
+
+        Button(
+            onClick = onBluetoothClick,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Gold)
+        ) {
+            Text("BLUETOOTH SMART CONNECT", color = Black)
+        }
 
         Spacer(Modifier.height(18.dp))
 
@@ -1397,9 +1388,7 @@ fun GarageScreen() {
             placeholder = { Text("Example: 2024") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number
-            )
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
 
         Spacer(Modifier.height(8.dp))
@@ -1422,9 +1411,7 @@ fun GarageScreen() {
             placeholder = { Text("Example: 350") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number
-            )
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
 
         Spacer(Modifier.height(8.dp))
@@ -1436,9 +1423,7 @@ fun GarageScreen() {
             placeholder = { Text("Example: 12500") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number
-            )
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
 
         Spacer(Modifier.height(8.dp))
@@ -1450,9 +1435,7 @@ fun GarageScreen() {
             placeholder = { Text("Example: 45") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Decimal
-            )
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
         )
 
         Spacer(Modifier.height(14.dp))
@@ -1466,8 +1449,7 @@ fun GarageScreen() {
                         id = selectedId ?: System.currentTimeMillis(),
                         brand = actualBrand,
                         model = if (
-                            brand != "Other" &&
-                            customModel.isNotBlank()
+                            brand != "Other" && customModel.isNotBlank()
                         ) customModel.trim() else actualModel,
                         year = year.trim(),
                         registration = registration.trim(),
@@ -1477,9 +1459,7 @@ fun GarageScreen() {
                     )
 
                     val updated = bikes.toMutableList()
-                    val index = updated.indexOfFirst {
-                        it.id == bike.id
-                    }
+                    val index = updated.indexOfFirst { it.id == bike.id }
 
                     if (index >= 0) {
                         updated[index] = bike
@@ -1494,9 +1474,7 @@ fun GarageScreen() {
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Gold
-            )
+            colors = ButtonDefaults.buttonColors(containerColor = Gold)
         ) {
             Text(
                 if (selectedId == null) "ADD BIKE" else "UPDATE BIKE",
@@ -1543,9 +1521,7 @@ fun GarageScreen() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 6.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Panel
-                ),
+                colors = CardDefaults.cardColors(containerColor = Panel),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(Modifier.padding(14.dp)) {
@@ -1557,26 +1533,11 @@ fun GarageScreen() {
 
                     Spacer(Modifier.height(8.dp))
 
-                    Text(
-                        "Year: ${bike.year.ifBlank { "Not added" }}",
-                        color = White
-                    )
-                    Text(
-                        "Registration: ${bike.registration.ifBlank { "Not added" }}",
-                        color = White
-                    )
-                    Text(
-                        "Engine: ${bike.engineCc.ifBlank { "Not added" }} CC",
-                        color = White
-                    )
-                    Text(
-                        "Odometer: ${bike.odometer.ifBlank { "Not added" }} KM",
-                        color = White
-                    )
-                    Text(
-                        "Average Mileage: ${bike.mileage.ifBlank { "Not added" }} KM/L",
-                        color = White
-                    )
+                    Text("Year: ${bike.year.ifBlank { "Not added" }}", color = White)
+                    Text("Registration: ${bike.registration.ifBlank { "Not added" }}", color = White)
+                    Text("Engine: ${bike.engineCc.ifBlank { "Not added" }} CC", color = White)
+                    Text("Odometer: ${bike.odometer.ifBlank { "Not added" }} KM", color = White)
+                    Text("Average Mileage: ${bike.mileage.ifBlank { "Not added" }} KM/L", color = White)
 
                     Spacer(Modifier.height(10.dp))
 
@@ -1614,9 +1575,7 @@ fun GarageScreen() {
 
                         OutlinedButton(
                             onClick = {
-                                saveBikes(
-                                    bikes.filter { it.id != bike.id }
-                                )
+                                saveBikes(bikes.filter { it.id != bike.id })
 
                                 if (selectedId == bike.id) {
                                     clearForm()
@@ -1636,4 +1595,3 @@ fun GarageScreen() {
         Spacer(Modifier.height(30.dp))
     }
 }
-
