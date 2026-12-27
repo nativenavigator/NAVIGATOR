@@ -95,9 +95,8 @@ fun NavigatorApp() {
 
                     "Map" -> NavigatorLiveMap()
 
-                    "Trip" -> FeatureScreen(
-                        "TRIP PLANNER",
-                        "Plan your next motorcycle adventure."
+                    "Trip" -> TripPlannerScreen()
+                    
                     )
 
                     "Garage" -> FeatureScreen(
@@ -144,21 +143,21 @@ fun HomeScreen(onOpen: (String) -> Unit) {
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        HomeButton("LIVE MAP", "Map")
-        HomeButton("TRIP PLANNER", "Trip")
-        HomeButton("BIKE GARAGE", "Garage")
-        HomeButton("SETTINGS", "Settings")
+        HomeButton("LIVE MAP", "Map", onOpen)
+        HomeButton("TRIP PLANNER", "Trip", onOpen)
+        HomeButton("BIKE GARAGE", "Garage", onOpen)
+        HomeButton("SETTINGS", "Settings", onOpen)
     }
 }
 
 @Composable
-fun HomeButton(title: String, destination: String) {
-    var unused = false
-
+fun HomeButton(
+    title: String,
+    destination: String,
+    onOpen: (String) -> Unit
+) {
     Button(
-        onClick = {
-            navigatorOpenScreen?.invoke(destination)
-        },
+        onClick = { onOpen(destination) },
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 7.dp),
@@ -173,13 +172,77 @@ fun HomeButton(title: String, destination: String) {
 var navigatorOpenScreen: ((String) -> Unit)? = null
 
 @Composable
-fun FeatureScreen(title: String, description: String) {
-    Column(modifier = Modifier.padding(20.dp)) {
-        Text(title, color = Gold, style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(15.dp))
-        Text(description, color = White)
-        Spacer(modifier = Modifier.height(10.dp))
-        Text("COMING SOON", color = Gold)
+fun TripPlannerScreen() {
+    var tripName by remember { mutableStateOf("") }
+    var start by remember { mutableStateOf("") }
+    var destination by remember { mutableStateOf("") }
+    var savedTrip by remember { mutableStateOf("") }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+    ) {
+        Text(
+            "TRIP PLANNER",
+            color = Gold,
+            style = MaterialTheme.typography.headlineMedium
+        )
+
+        Spacer(Modifier.height(20.dp))
+
+        OutlinedTextField(
+            value = tripName,
+            onValueChange = { tripName = it },
+            label = { Text("Trip Name") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = start,
+            onValueChange = { start = it },
+            label = { Text("Starting Location") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = destination,
+            onValueChange = { destination = it },
+            label = { Text("Destination") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(20.dp))
+
+        Button(
+            onClick = {
+                savedTrip = if (
+                    tripName.isNotBlank() &&
+                    start.isNotBlank() &&
+                    destination.isNotBlank()
+                ) {
+                    "$tripName\n$start → $destination"
+                } else {
+                    "Please fill all fields"
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Gold
+            )
+        ) {
+            Text("SAVE MY TRIP", color = Black)
+        }
+
+        if (savedTrip.isNotEmpty()) {
+            Spacer(Modifier.height(20.dp))
+            Text("YOUR TRIP", color = Gold)
+            Text(savedTrip, color = White)
+        }
     }
 }
 
