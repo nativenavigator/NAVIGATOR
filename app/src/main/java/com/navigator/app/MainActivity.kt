@@ -1,5 +1,7 @@
 package com.navigator.app
 
+import android.content.Intent
+import android.net.Uri
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -194,10 +196,12 @@ fun FeatureScreen(title: String, description: String) {
 
 @Composable
 fun TripPlannerScreen() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+
     var tripName by remember { mutableStateOf("") }
     var start by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf("") }
-    var savedTrip by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
 
     Column(
         Modifier
@@ -205,7 +209,7 @@ fun TripPlannerScreen() {
             .padding(20.dp)
     ) {
         Text(
-            "TRIP PLANNER",
+            "NAVIGATOR TRIP PLANNER",
             color = Gold,
             style = MaterialTheme.typography.headlineMedium
         )
@@ -241,14 +245,22 @@ fun TripPlannerScreen() {
 
         Button(
             onClick = {
-                savedTrip = if (
-                    tripName.isNotBlank() &&
-                    start.isNotBlank() &&
-                    destination.isNotBlank()
-                ) {
-                    "$tripName\n$start → $destination"
+                if (start.isNotBlank() && destination.isNotBlank()) {
+                    val uri = Uri.parse(
+                        "https://www.google.com/maps/dir/"
+                    ).buildUpon()
+                        .appendQueryParameter("api", "1")
+                        .appendQueryParameter("origin", start)
+                        .appendQueryParameter("destination", destination)
+                        .appendQueryParameter("travelmode", "driving")
+                        .build()
+
+                    val intent = Intent(Intent.ACTION_VIEW, uri)
+                    context.startActivity(intent)
+
+                    message = "Opening Google Maps..."
                 } else {
-                    "Please fill all fields"
+                    message = "Enter Starting Location and Destination"
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -256,16 +268,16 @@ fun TripPlannerScreen() {
                 containerColor = Gold
             )
         ) {
-            Text("SAVE MY TRIP", color = Black)
+            Text("OPEN NAVIGATION", color = Black)
         }
 
-        if (savedTrip.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
-            Text("YOUR TRIP", color = Gold)
-            Text(savedTrip, color = White)
+        if (message.isNotEmpty()) {
+            Spacer(Modifier.height(15.dp))
+            Text(message, color = Gold)
         }
     }
 }
+
 
 @Composable
 fun NavigatorLiveMap() {
