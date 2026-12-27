@@ -1,6 +1,12 @@
 
 package com.navigator.app
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import org.json.JSONArray
+import org.json.JSONObject
 import android.Manifest
 import android.content.pm.PackageManager
 import android.location.Location
@@ -103,10 +109,7 @@ fun NavigatorApp() {
                         "TRIP PLANNER",
                         "Plan and manage your motorcycle adventures."
                     )
-                    "Garage" -> FeatureScreen(
-                        "BIKE GARAGE",
-                        "Your motorcycle collection will appear here."
-                    )
+                    "Garage" -> GarageScreen()
                     "Settings" -> FeatureScreen(
                         "SETTINGS",
                         "Language and app settings."
@@ -1048,3 +1051,589 @@ fun NavigatorMapScreen() {
         }
     }
 }
+
+data class GarageBike(
+    val id: Long,
+    val brand: String,
+    val model: String,
+    val year: String,
+    val registration: String,
+    val engineCc: String,
+    val odometer: String,
+    val mileage: String
+)
+
+private val bikeBrands = listOf(
+    "Royal Enfield",
+    "TVS",
+    "Bajaj",
+    "Hero",
+    "Honda",
+    "Yamaha",
+    "Suzuki",
+    "KTM",
+    "Kawasaki",
+    "BMW",
+    "Triumph",
+    "Harley-Davidson",
+    "Aprilia",
+    "Jawa",
+    "Yezdi",
+    "Benelli",
+    "Ducati",
+    "Other"
+)
+
+private val bikeModels = mapOf(
+    "Royal Enfield" to listOf(
+        "Hunter 350", "Classic 350", "Bullet 350",
+        "Meteor 350", "Himalayan", "Interceptor 650",
+        "Continental GT 650", "Super Meteor 650",
+        "Shotgun 650", "Guerrilla 450", "Bear 650"
+    ),
+    "TVS" to listOf(
+        "Apache RTR 160", "Apache RTR 160 4V",
+        "Apache RTR 180", "Apache RTR 200 4V",
+        "Apache RR 310", "Raider 125",
+        "Ronin", "Radeon", "Sport"
+    ),
+    "Bajaj" to listOf(
+        "Pulsar 125", "Pulsar NS125", "Pulsar NS160",
+        "Pulsar NS200", "Pulsar N160", "Pulsar N250",
+        "Dominar 250", "Dominar 400", "Platina 110",
+        "CT 110"
+    ),
+    "Hero" to listOf(
+        "Splendor Plus", "HF Deluxe", "Passion Plus",
+        "Glamour", "Xtreme 125R", "Xtreme 160R",
+        "Xpulse 200 4V", "Karizma XMR"
+    ),
+    "Honda" to listOf(
+        "Shine 100", "SP 125", "Unicorn",
+        "Hornet 2.0", "CB200X", "Hness CB350",
+        "CB350RS", "Activa"
+    ),
+    "Yamaha" to listOf(
+        "FZ-S", "FZ-X", "MT-15", "R15",
+        "R3", "Aerox 155", "Fascino"
+    ),
+    "Suzuki" to listOf(
+        "Gixxer", "Gixxer SF", "V-Strom SX",
+        "Access 125", "Burgman Street"
+    ),
+    "KTM" to listOf(
+        "Duke 125", "Duke 200", "Duke 250",
+        "Duke 390", "RC 200", "RC 390",
+        "Adventure 250", "Adventure 390"
+    ),
+    "Kawasaki" to listOf(
+        "Ninja 300", "Ninja 500", "Ninja 650",
+        "Ninja ZX-6R", "Z650", "Z900",
+        "Versys 650"
+    ),
+    "BMW" to listOf(
+        "G 310 R", "G 310 GS", "F 900 GS",
+        "F 900 R", "S 1000 RR", "R 1250 GS"
+    ),
+    "Triumph" to listOf(
+        "Speed 400", "Scrambler 400 X",
+        "Trident 660", "Street Triple",
+        "Bonneville T100", "Tiger 900"
+    ),
+    "Harley-Davidson" to listOf(
+        "X440", "Sportster S", "Nightster",
+        "Fat Boy", "Street Glide"
+    ),
+    "Aprilia" to listOf(
+        "RS 457", "RS 660", "Tuono 457",
+        "SR 160", "SR GT"
+    ),
+    "Jawa" to listOf(
+        "Jawa 42", "Jawa 350", "42 Bobber",
+        "Perak"
+    ),
+    "Yezdi" to listOf(
+        "Roadster", "Adventure", "Scrambler"
+    ),
+    "Benelli" to listOf(
+        "TRK 502", "Leoncino 500",
+        "Imperiale 400"
+    ),
+    "Ducati" to listOf(
+        "Scrambler", "Monster", "Panigale V2",
+        "Panigale V4", "Multistrada V4"
+    )
+)
+
+@Composable
+fun GarageDropdown(
+    label: String,
+    selected: String,
+    options: List<String>,
+    onSelected: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    if (selected.isBlank()) label else selected,
+                    color = White
+                )
+                Text("▼", color = Gold)
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 300.dp)
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        onSelected(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun GarageScreen() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    val preferences = remember {
+        context.getSharedPreferences(
+            "navigator_garage",
+            android.content.Context.MODE_PRIVATE
+        )
+    }
+
+    var bikes by remember {
+        mutableStateOf<List<GarageBike>>(emptyList())
+    }
+
+    var selectedId by remember {
+        mutableStateOf<Long?>(null)
+    }
+
+    var brand by remember { mutableStateOf("") }
+    var model by remember { mutableStateOf("") }
+    var year by remember { mutableStateOf("") }
+    var registration by remember { mutableStateOf("") }
+    var engineCc by remember { mutableStateOf("") }
+    var odometer by remember { mutableStateOf("") }
+    var mileage by remember { mutableStateOf("") }
+
+    var customBrand by remember { mutableStateOf("") }
+    var customModel by remember { mutableStateOf("") }
+
+    var message by remember { mutableStateOf("") }
+
+    fun loadBikes(): List<GarageBike> {
+        val saved = preferences.getString("bikes", "[]") ?: "[]"
+        val array = JSONArray(saved)
+        val result = mutableListOf<GarageBike>()
+
+        for (i in 0 until array.length()) {
+            val item = array.getJSONObject(i)
+            result.add(
+                GarageBike(
+                    id = item.optLong("id"),
+                    brand = item.optString("brand"),
+                    model = item.optString("model"),
+                    year = item.optString("year"),
+                    registration = item.optString("registration"),
+                    engineCc = item.optString("engineCc"),
+                    odometer = item.optString("odometer"),
+                    mileage = item.optString("mileage")
+                )
+            )
+        }
+        return result
+    }
+
+    fun saveBikes(list: List<GarageBike>) {
+        val array = JSONArray()
+
+        list.forEach { bike ->
+            val item = JSONObject()
+            item.put("id", bike.id)
+            item.put("brand", bike.brand)
+            item.put("model", bike.model)
+            item.put("year", bike.year)
+            item.put("registration", bike.registration)
+            item.put("engineCc", bike.engineCc)
+            item.put("odometer", bike.odometer)
+            item.put("mileage", bike.mileage)
+            array.put(item)
+        }
+
+        preferences.edit()
+            .putString("bikes", array.toString())
+            .apply()
+
+        bikes = list
+    }
+
+    fun clearForm() {
+        selectedId = null
+        brand = ""
+        model = ""
+        year = ""
+        registration = ""
+        engineCc = ""
+        odometer = ""
+        mileage = ""
+        customBrand = ""
+        customModel = ""
+    }
+
+    LaunchedEffect(Unit) {
+        bikes = loadBikes()
+    }
+
+    val actualBrand =
+        if (brand == "Other") customBrand.trim() else brand
+
+    val actualModel =
+        if (brand == "Other") customModel.trim() else model
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        Text(
+            "MY BIKE GARAGE",
+            color = Gold,
+            style = MaterialTheme.typography.headlineMedium
+        )
+
+        Text(
+            "Unlimited motorcycle collection",
+            color = White
+        )
+
+        Spacer(Modifier.height(18.dp))
+
+        Text(
+            if (selectedId == null) "ADD NEW BIKE" else "EDIT BIKE",
+            color = Gold,
+            style = MaterialTheme.typography.titleLarge
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        GarageDropdown(
+            label = "Select Bike Brand",
+            selected = brand,
+            options = bikeBrands,
+            onSelected = {
+                brand = it
+                model = ""
+                customBrand = ""
+                customModel = ""
+            }
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        if (brand == "Other") {
+            OutlinedTextField(
+                value = customBrand,
+                onValueChange = { customBrand = it },
+                label = { Text("Enter Bike Brand") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            OutlinedTextField(
+                value = customModel,
+                onValueChange = { customModel = it },
+                label = { Text("Enter Bike Model") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        } else if (brand.isNotBlank()) {
+            GarageDropdown(
+                label = "Select Bike Model",
+                selected = model,
+                options = bikeModels[brand] ?: emptyList(),
+                onSelected = { model = it }
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            OutlinedTextField(
+                value = customModel,
+                onValueChange = { customModel = it },
+                label = { Text("Other Model (optional)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedTextField(
+            value = year,
+            onValueChange = { year = it },
+            label = { Text("Manufacturing Year") },
+            placeholder = { Text("Example: 2024") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number
+            )
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedTextField(
+            value = registration,
+            onValueChange = { registration = it.uppercase() },
+            label = { Text("Registration Number") },
+            placeholder = { Text("TN 00 AB 1234") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedTextField(
+            value = engineCc,
+            onValueChange = { engineCc = it },
+            label = { Text("Engine CC") },
+            placeholder = { Text("Example: 350") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number
+            )
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedTextField(
+            value = odometer,
+            onValueChange = { odometer = it },
+            label = { Text("Odometer (KM)") },
+            placeholder = { Text("Example: 12500") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number
+            )
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedTextField(
+            value = mileage,
+            onValueChange = { mileage = it },
+            label = { Text("Average Mileage (KM/L)") },
+            placeholder = { Text("Example: 45") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Decimal
+            )
+        )
+
+        Spacer(Modifier.height(14.dp))
+
+        Button(
+            onClick = {
+                if (actualBrand.isBlank() || actualModel.isBlank()) {
+                    message = "Please select Brand and Model"
+                } else {
+                    val bike = GarageBike(
+                        id = selectedId ?: System.currentTimeMillis(),
+                        brand = actualBrand,
+                        model = if (
+                            brand != "Other" &&
+                            customModel.isNotBlank()
+                        ) customModel.trim() else actualModel,
+                        year = year.trim(),
+                        registration = registration.trim(),
+                        engineCc = engineCc.trim(),
+                        odometer = odometer.trim(),
+                        mileage = mileage.trim()
+                    )
+
+                    val updated = bikes.toMutableList()
+                    val index = updated.indexOfFirst {
+                        it.id == bike.id
+                    }
+
+                    if (index >= 0) {
+                        updated[index] = bike
+                        message = "Bike details updated successfully"
+                    } else {
+                        updated.add(bike)
+                        message = "Bike added successfully"
+                    }
+
+                    saveBikes(updated)
+                    clearForm()
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Gold
+            )
+        ) {
+            Text(
+                if (selectedId == null) "ADD BIKE" else "UPDATE BIKE",
+                color = Black
+            )
+        }
+
+        if (selectedId != null) {
+            TextButton(
+                onClick = {
+                    clearForm()
+                    message = "Edit cancelled"
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("CANCEL EDIT", color = Gold)
+            }
+        }
+
+        if (message.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(message, color = Gold)
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        Text(
+            "MY BIKES (${bikes.size})",
+            color = Gold,
+            style = MaterialTheme.typography.titleLarge
+        )
+
+        Spacer(Modifier.height(10.dp))
+
+        if (bikes.isEmpty()) {
+            Text(
+                "No bikes added yet. Add your first bike above.",
+                color = White
+            )
+        }
+
+        bikes.forEach { bike ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = Panel
+                ),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(
+                        "${bike.brand} ${bike.model}",
+                        color = Gold,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Text(
+                        "Year: ${bike.year.ifBlank { "Not added" }}",
+                        color = White
+                    )
+                    Text(
+                        "Registration: ${bike.registration.ifBlank { "Not added" }}",
+                        color = White
+                    )
+                    Text(
+                        "Engine: ${bike.engineCc.ifBlank { "Not added" }} CC",
+                        color = White
+                    )
+                    Text(
+                        "Odometer: ${bike.odometer.ifBlank { "Not added" }} KM",
+                        color = White
+                    )
+                    Text(
+                        "Average Mileage: ${bike.mileage.ifBlank { "Not added" }} KM/L",
+                        color = White
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                selectedId = bike.id
+                                brand = bikeBrands.firstOrNull {
+                                    it == bike.brand
+                                } ?: "Other"
+
+                                if (brand == "Other") {
+                                    customBrand = bike.brand
+                                    customModel = bike.model
+                                    model = ""
+                                } else {
+                                    model = bike.model
+                                    customModel = ""
+                                }
+
+                                year = bike.year
+                                registration = bike.registration
+                                engineCc = bike.engineCc
+                                odometer = bike.odometer
+                                mileage = bike.mileage
+                                message = "Editing ${bike.model}"
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("EDIT", color = Gold)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                saveBikes(
+                                    bikes.filter { it.id != bike.id }
+                                )
+
+                                if (selectedId == bike.id) {
+                                    clearForm()
+                                }
+
+                                message = "Bike deleted"
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("DELETE", color = Color.Red)
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(30.dp))
+    }
+}
+
