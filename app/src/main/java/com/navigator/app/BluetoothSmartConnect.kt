@@ -6,12 +6,10 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
-import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
-import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -29,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import java.util.UUID
 
 data class SmartDevice(
     val name: String,
@@ -50,6 +49,14 @@ fun BluetoothSmartConnect() {
     val gold = Color(0xFFD6A84F)
     val white = Color.White
 
+    // Royal Enfield Tripper Pod protocol identifiers.
+    // These are unofficial identifiers and must be verified on the bike.
+    val tripperServiceUUID =
+        UUID.fromString("01FF0100-BA5E-F4EE-5CA1-EB1E5E4B1CE0")
+
+    val tripperCharacteristicUUID =
+        UUID.fromString("01FF0101-BA5E-F4EE-5CA1-EB1E5E4B1CE0")
+
     var devices by remember { mutableStateOf<List<SmartDevice>>(emptyList()) }
     var status by remember { mutableStateOf("Ready to scan") }
     var scanning by remember { mutableStateOf(false) }
@@ -57,29 +64,13 @@ fun BluetoothSmartConnect() {
     var connecting by remember { mutableStateOf(false) }
     var connectedName by remember { mutableStateOf("") }
 
-    var services by remember { mutableStateOf<List<String>>(emptyList()) }
-    var readings by remember { mutableStateOf<List<String>>(emptyList()) }
-
-    var readQueue by remember {
-        mutableStateOf<List<BluetoothGattCharacteristic>>(emptyList())
+    var serviceDetails by remember { mutableStateOf<List<String>>(emptyList()) }
+    var characteristicDetails by remember {
+        mutableStateOf<List<String>>(emptyList())
     }
 
     val activeGatt = remember { arrayOfNulls<BluetoothGatt>(1) }
     val scanCallbackRef = remember { arrayOfNulls<ScanCallback>(1) }
-
-    val scanTimeout = remember {
-        Runnable {
-            scanCallbackRef[0]?.let {
-                try {
-                    adapter?.bluetoothLeScanner?.stopScan(it)
-                } catch (_: Exception) {
-                }
-            }
-            scanCallbackRef[0] = null
-            scanning = false
-            status = "Scan completed"
-        }
-    }
 
     fun permissions(): Array<String> {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -100,11 +91,9 @@ fun BluetoothSmartConnect() {
     }
 
     fun stopScan() {
-        handler.removeCallbacks(scanTimeout)
-
-        scanCallbackRef[0]?.let {
+        scanCallbackRef[0]?.let { callback ->
             try {
-                adapter?.bluetoothLeScanner?.stopScan(it)
+                adapter?.bluetoothLeScanner?.stopScan(callback)
             } catch (_: Exception) {
             }
         }
@@ -113,7 +102,27 @@ fun BluetoothSmartConnect() {
         scanning = false
     }
 
+    val scanTimeout = remember {
+        Runnable {
+            scanCallbackRef[0]?.let { callback ->
+                try {
+                    adapter?.bluetoothLeScanner?.stopScan(callback)
+                } catch (_: Exception) {
+                }
+            }
+
+            scanCallbackRef[0] = null
+            scanning = false
+
+            if (status.startsWith("Scanning")) {
+                status = "Scan completed"
+            }
+        }
+    }
+
     fun disconnect() {
+        handler.removeCallbacks(scanTimeout)
+
         val oldGatt = activeGatt[0]
         activeGatt[0] = null
 
@@ -126,34 +135,9 @@ fun BluetoothSmartConnect() {
         connected = false
         connecting = false
         connectedName = ""
-        services = emptyList()
-        readings = emptyList()
-        readQueue = emptyList()
+        serviceDetails = emptyList()
+        characteristicDetails = emptyList()
         status = "Disconnected"
-    }
-
-    fun readNext(gatt: BluetoothGatt) {
-        if (activeGatt[0] !== gatt) return
-
-        if (readQueue.isEmpty()) {
-            status = "Characteristic reading completed"
-            return
-        }
-
-        val characteristic = readQueue.first()
-
-        try {
-            val started = gatt.readCharacteristic(characteristic)
-
-            if (!started) {
-                readQueue = readQueue.drop(1)
-                readNext(gatt)
-            }
-        } catch (e: Exception) {
-            readings = readings + "Read error: ${e.message}"
-            readQueue = readQueue.drop(1)
-            readNext(gatt)
-        }
     }
 
     fun startScan() {
@@ -168,23 +152,25 @@ fun BluetoothSmartConnect() {
         }
 
         if (!adapter.isEnabled) {
-            status = "Please turn ON Bluetooth in phone settings"
+            status = "Please turn ON Bluetooth"
             return
         }
 
         stopScan()
+        handler.removeCallbacks(scanTimeout)
+
         devices = emptyList()
-        status = "Starting scan..."
+        status = "Starting BLE scan..."
 
         try {
-            val pairedDevices = adapter.bondedDevices.map {
+            val paired = adapter.bondedDevices.map { device ->
                 SmartDevice(
-                    name = it.name ?: "Paired device",
-                    address = it.address
+                    name = device.name ?: "Paired device",
+                    address = device.address
                 )
             }
 
-            devices = pairedDevices
+            devices = paired
 
             val scanner = adapter.bluetoothLeScanner
 
@@ -217,19 +203,18 @@ fun BluetoothSmartConnect() {
                     }
                 }
 
-                override fun onBatchScanResults(results: MutableList<ScanResult>) {
+                override fun onBatchScanResults(
+                    results: MutableList<ScanResult>
+                ) {
                     results.forEach { result ->
-                        onScanResult(
-                            ScanSettings.CALLBACK_TYPE_ALL_MATCHES,
-                            result
-                        )
+                        onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, result)
                     }
                 }
 
                 override fun onScanFailed(errorCode: Int) {
                     handler.post {
                         scanning = false
-                        status = "Scan failed. Error: $errorCode"
+                        status = "Scan failed. Android error: $errorCode"
                     }
                 }
             }
@@ -239,7 +224,6 @@ fun BluetoothSmartConnect() {
             status = "Scanning for BLE devices..."
 
             scanner.startScan(callback)
-
             handler.postDelayed(scanTimeout, 15000)
 
         } catch (e: Exception) {
@@ -251,9 +235,9 @@ fun BluetoothSmartConnect() {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        val granted = permissions().all {
-            result[it] == true ||
-                ContextCompat.checkSelfPermission(context, it) ==
+        val granted = permissions().all { permission ->
+            result[permission] == true ||
+                ContextCompat.checkSelfPermission(context, permission) ==
                 PackageManager.PERMISSION_GRANTED
         }
 
@@ -276,6 +260,7 @@ fun BluetoothSmartConnect() {
         }
 
         stopScan()
+        handler.removeCallbacks(scanTimeout)
 
         val previousGatt = activeGatt[0]
         activeGatt[0] = null
@@ -289,9 +274,8 @@ fun BluetoothSmartConnect() {
         connected = false
         connecting = true
         connectedName = device.name
-        services = emptyList()
-        readings = emptyList()
-        readQueue = emptyList()
+        serviceDetails = emptyList()
+        characteristicDetails = emptyList()
         status = "Connecting to ${device.name}..."
 
         try {
@@ -319,7 +303,7 @@ fun BluetoothSmartConnect() {
                         ) {
                             connected = true
                             connecting = false
-                            status = "Connected. Discovering services..."
+                            status = "Connected. Discovering GATT services..."
 
                             val started = try {
                                 gatt.discoverServices()
@@ -328,7 +312,7 @@ fun BluetoothSmartConnect() {
                             }
 
                             if (!started) {
-                                status = "Could not discover GATT services"
+                                status = "Connected, but service discovery could not start"
                             }
 
                         } else if (
@@ -344,10 +328,11 @@ fun BluetoothSmartConnect() {
 
                             connected = false
                             connecting = false
-                            services = emptyList()
-                            readings = emptyList()
-                            readQueue = emptyList()
-                            status = "Connection ended. Code: $statusCode"
+                            serviceDetails = emptyList()
+                            characteristicDetails = emptyList()
+
+                            status =
+                                "Connection ended. Android GATT status: $statusCode"
                         }
                     }
                 }
@@ -359,91 +344,111 @@ fun BluetoothSmartConnect() {
                     handler.post {
                         if (activeGatt[0] !== gatt) return@post
 
-                        if (statusCode == BluetoothGatt.GATT_SUCCESS) {
-                            val allCharacteristics =
-                                gatt.services.flatMap { service ->
-                                    service.characteristics
-                                }
+                        if (statusCode != BluetoothGatt.GATT_SUCCESS) {
+                            status = "Service discovery failed. Code: $statusCode"
+                            return@post
+                        }
 
-                            services = gatt.services.map { service ->
-                                "Service: ${service.uuid}"
-                            }
+                        val foundServices = gatt.services
 
-                            val readable = allCharacteristics.filter {
-                                (it.properties and
-                                    BluetoothGattCharacteristic.PROPERTY_READ) != 0
-                            }
-
-                            if (readable.isEmpty()) {
-                                readings = listOf(
-                                    "No readable characteristics found"
-                                )
-                                status = "Connected. No readable data available."
+                        serviceDetails = foundServices.map { service ->
+                            val marker = if (service.uuid == tripperServiceUUID) {
+                                "  <-- TRIPPER SERVICE MATCH"
                             } else {
-                                readings = readable.map {
-                                    "Waiting to read: ${it.uuid}"
-                                }
-
-                                readQueue = readable
-                                status = "Reading ${readable.size} characteristics..."
-                                readNext(gatt)
-                            }
-                        } else {
-                            status = "Service discovery failed: $statusCode"
-                        }
-                    }
-                }
-
-                @Deprecated("Deprecated in Android API")
-                override fun onCharacteristicRead(
-                    gatt: BluetoothGatt,
-                    characteristic: BluetoothGattCharacteristic,
-                    statusCode: Int
-                ) {
-                    handler.post {
-                        if (activeGatt[0] !== gatt) return@post
-
-                        val value = characteristic.value
-
-                        if (statusCode == BluetoothGatt.GATT_SUCCESS && value != null) {
-                            val hexValue = value.joinToString(" ") {
-                                "%02X".format(it.toInt() and 0xFF)
+                                ""
                             }
 
-                            readings = readings.map { line ->
-                                if (line.contains(characteristic.uuid.toString())) {
-                                    "UUID: ${characteristic.uuid}\nRAW: $hexValue"
-                                } else {
-                                    line
-                                }
-                            }
-                        } else {
-                            readings = readings.map { line ->
-                                if (line.contains(characteristic.uuid.toString())) {
-                                    "UUID: ${characteristic.uuid}\nRead failed: $statusCode"
-                                } else {
-                                    line
-                                }
-                            }
+                            "Service UUID: ${service.uuid}$marker"
                         }
 
-                        readQueue = readQueue.drop(1)
-                        readNext(gatt)
+                        val details = mutableListOf<String>()
+
+                        foundServices.forEach { service ->
+                            service.characteristics.forEach { characteristic ->
+
+                                val properties = characteristic.properties
+                                val capabilities = mutableListOf<String>()
+
+                                if (
+                                    properties and
+                                    android.bluetooth.BluetoothGattCharacteristic.PROPERTY_READ != 0
+                                ) capabilities.add("READ")
+
+                                if (
+                                    properties and
+                                    android.bluetooth.BluetoothGattCharacteristic.PROPERTY_WRITE != 0
+                                ) capabilities.add("WRITE")
+
+                                if (
+                                    properties and
+                                    android.bluetooth.BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0
+                                ) capabilities.add("WRITE_NO_RESPONSE")
+
+                                if (
+                                    properties and
+                                    android.bluetooth.BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0
+                                ) capabilities.add("NOTIFY")
+
+                                if (
+                                    properties and
+                                    android.bluetooth.BluetoothGattCharacteristic.PROPERTY_INDICATE != 0
+                                ) capabilities.add("INDICATE")
+
+                                val marker =
+                                    if (characteristic.uuid == tripperCharacteristicUUID) {
+                                        "  <-- TRIPPER CHARACTERISTIC MATCH"
+                                    } else {
+                                        ""
+                                    }
+
+                                details.add(
+                                    "Characteristic UUID: ${characteristic.uuid}\n" +
+                                        "Properties: ${
+                                            if (capabilities.isEmpty()) {
+                                                "No standard properties"
+                                            } else {
+                                                capabilities.joinToString(", ")
+                                            }
+                                        }$marker"
+                                )
+                            }
+                        }
+
+                        characteristicDetails = details
+
+                        val tripperFound = foundServices.any { service ->
+                            service.uuid == tripperServiceUUID
+                        }
+
+                        status = if (tripperFound) {
+                            "Connected. Tripper service UUID found. Check characteristic details."
+                        } else {
+                            "Connected. GATT discovery completed. Tripper service UUID not found."
+                        }
                     }
                 }
             }
 
-            val newGatt = remoteDevice.connectGatt(
-                context,
-                false,
-                callback,
-                BluetoothDevice.TRANSPORT_LE
-            )
+            val newGatt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                remoteDevice.connectGatt(
+                    context,
+                    false,
+                    callback,
+                    BluetoothDevice.TRANSPORT_LE
+                )
+            } else {
+                remoteDevice.connectGatt(
+                    context,
+                    false,
+                    callback
+                )
+            }
 
             activeGatt[0] = newGatt
 
             if (newGatt == null) {
                 connecting = false
+                connected = false
                 status = "Could not start BLE connection"
             }
 
@@ -460,8 +465,8 @@ fun BluetoothSmartConnect() {
             handler.removeCallbacks(scanTimeout)
 
             try {
-                scanCallbackRef[0]?.let {
-                    adapter?.bluetoothLeScanner?.stopScan(it)
+                scanCallbackRef[0]?.let { callback ->
+                    adapter?.bluetoothLeScanner?.stopScan(callback)
                 }
             } catch (_: Exception) {
             }
@@ -535,6 +540,7 @@ fun BluetoothSmartConnect() {
             OutlinedButton(
                 onClick = {
                     stopScan()
+                    handler.removeCallbacks(scanTimeout)
                     status = "Scan stopped"
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -579,7 +585,9 @@ fun BluetoothSmartConnect() {
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(device.name, color = gold)
+
                     Spacer(Modifier.height(4.dp))
+
                     Text(device.address, color = white)
 
                     Spacer(Modifier.height(8.dp))
@@ -606,19 +614,13 @@ fun BluetoothSmartConnect() {
                 style = MaterialTheme.typography.titleLarge
             )
 
-            services.forEach {
-                Text(it, color = white)
+            Spacer(Modifier.height(8.dp))
+
+            if (serviceDetails.isEmpty()) {
+                Text("Waiting for services...", color = white)
             }
 
-            Spacer(Modifier.height(16.dp))
-
-            Text(
-                "READABLE CHARACTERISTICS",
-                color = gold,
-                style = MaterialTheme.typography.titleLarge
-            )
-
-            readings.forEach {
+            serviceDetails.forEach { detail ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -628,7 +630,38 @@ fun BluetoothSmartConnect() {
                     )
                 ) {
                     Text(
-                        it,
+                        detail,
+                        modifier = Modifier.padding(10.dp),
+                        color = white
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Text(
+                "GATT CHARACTERISTICS",
+                color = gold,
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            if (characteristicDetails.isEmpty()) {
+                Text("No characteristics discovered yet.", color = white)
+            }
+
+            characteristicDetails.forEach { detail ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFF202126)
+                    )
+                ) {
+                    Text(
+                        detail,
                         modifier = Modifier.padding(10.dp),
                         color = white
                     )
@@ -638,8 +671,8 @@ fun BluetoothSmartConnect() {
             Spacer(Modifier.height(12.dp))
 
             Text(
-                "RAW Bluetooth data only. RPM, fuel, speed and engine information " +
-                    "require a compatible device and its supported data protocol.",
+                "This screen only discovers BLE services and characteristic properties. " +
+                    "Navigation commands are not sent yet.",
                 color = gold
             )
         }
